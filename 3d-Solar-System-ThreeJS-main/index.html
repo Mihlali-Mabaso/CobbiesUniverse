@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cobbie Universe — 3D Solar System</title>
+  <meta name="description" content="Explore the 3D solar system and leave your own blue star in the Cobbie Universe." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --deep-space:      #000814;
+      --space-mid:       #001233;
+      --blue-core:       #60a5fa;
+      --blue-glow:       #3b82f6;
+      --gold:            #fbbf24;
+      --white:           #ffffff;
+      --gray:            #94a3b8;
+      --panel-bg:        rgba(0,18,51,0.85);
+      --panel-border:    rgba(96,165,250,0.25);
+      --danger:          #ef4444;
+      --success:         #22c55e;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--deep-space);
+      font-family: 'Space Grotesk', sans-serif;
+      color: var(--white);
+      overflow: hidden;
+    }
+
+    canvas { display: block; }
+
+    /* ── Top Bar ── */
+    #topBar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      z-index: 100;
+      background: linear-gradient(to bottom, rgba(0,8,20,0.88), transparent);
+      pointer-events: none;
+    }
+    #topBar .logo {
+      display: flex; align-items: center; gap: 10px;
+      pointer-events: auto;
+    }
+    #topBar .logo-orb {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #93c5fd, #1d4ed8 60%, #070c1f);
+      box-shadow: 0 0 16px 4px rgba(96,165,250,0.7), 0 0 36px 8px rgba(59,130,246,0.3);
+    }
+    #topBar .logo-text {
+      font-family: 'Orbitron', monospace;
+      font-weight: 700; font-size: 16px; letter-spacing: 2px;
+      background: linear-gradient(135deg, #93c5fd, #fff);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    #topBar .right-group {
+      display: flex; align-items: center; gap: 10px;
+      pointer-events: auto;
+    }
+    .top-pill {
+      font-size: 12px; color: var(--gray); font-weight: 500;
+      background: rgba(0,18,51,0.75);
+      border: 1px solid var(--panel-border);
+      border-radius: 20px; padding: 5px 13px;
+      backdrop-filter: blur(8px);
+    }
+    .top-pill span { color: var(--blue-core); font-weight: 700; font-family: 'Orbitron', monospace; }
+
+    /* ── Add Star Button ── */
+    #addStarBtn {
+      position: fixed;
+      bottom: 32px; left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      display: flex; align-items: center; gap: 9px;
+      padding: 13px 28px;
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: var(--white); border: none; border-radius: 50px;
+      font-family: 'Orbitron', monospace;
+      font-size: 12px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase; cursor: pointer;
+      box-shadow: 0 0 20px rgba(59,130,246,0.6), 0 0 60px rgba(59,130,246,0.2), 0 4px 20px rgba(0,0,0,0.5);
+      transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    #addStarBtn:hover {
+      transform: translateX(-50%) translateY(-3px) scale(1.04);
+      box-shadow: 0 0 30px rgba(96,165,250,0.85), 0 0 80px rgba(59,130,246,0.35), 0 8px 30px rgba(0,0,0,0.5);
+    }
+    #addStarBtn:active { transform: translateX(-50%) scale(0.97); }
+    #addStarBtn .ico { font-size: 17px; filter: drop-shadow(0 0 5px #93c5fd); }
+
+    /* ── Nav Hint ── */
+    #navHint {
+      position: fixed; bottom: 32px; right: 24px; z-index: 100;
+      font-size: 11px; color: rgba(148,163,184,0.5);
+      line-height: 1.9; pointer-events: none; text-align: right;
+    }
+    #navHint strong { color: rgba(148,163,184,0.8); }
+
+    /* ── Modal Overlay ── */
+    #modalOverlay {
+      position: fixed; inset: 0;
+      background: rgba(0,8,20,0.72);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      z-index: 500;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    #modalOverlay.open { opacity: 1; pointer-events: all; }
+
+    /* ── Modal Card ── */
+    #addStarModal {
+      width: 100%; max-width: 470px; margin: 16px;
+      background: linear-gradient(160deg, rgba(0,18,51,0.97), rgba(0,8,20,0.99));
+      border: 1px solid rgba(96,165,250,0.3);
+      border-radius: 20px; overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(96,165,250,0.08), 0 8px 60px rgba(0,0,0,0.75), 0 0 80px rgba(59,130,246,0.12);
+      transform: translateY(28px) scale(0.96);
+      transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    #modalOverlay.open #addStarModal { transform: translateY(0) scale(1); }
+
+    .modal-header {
+      position: relative; padding: 26px 26px 18px;
+      border-bottom: 1px solid rgba(96,165,250,0.12);
+      background: linear-gradient(135deg, rgba(29,78,216,0.28), rgba(59,130,246,0.08));
+    }
+    .modal-star-preview {
+      width: 44px; height: 44px; border-radius: 50%; margin-bottom: 12px;
+      background: radial-gradient(circle at 35% 35%, #93c5fd, #1d4ed8 55%, #070c1f);
+      box-shadow: 0 0 18px 5px rgba(96,165,250,0.85), 0 0 48px 12px rgba(59,130,246,0.4), 0 0 90px 20px rgba(29,78,216,0.2);
+      animation: starPulse 2.4s ease-in-out infinite;
+    }
+    @keyframes starPulse {
+      0%,100% { box-shadow: 0 0 18px 5px rgba(96,165,250,0.8), 0 0 48px 12px rgba(59,130,246,0.4), 0 0 90px 20px rgba(29,78,216,0.2); }
+      50%      { box-shadow: 0 0 28px 8px rgba(96,165,250,1.0), 0 0 68px 18px rgba(59,130,246,0.6), 0 0 120px 30px rgba(29,78,216,0.3); }
+    }
+    .modal-header h2 {
+      font-family: 'Orbitron', monospace; font-size: 20px; font-weight: 700; letter-spacing: 1px;
+      background: linear-gradient(135deg, #93c5fd, #fff);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .modal-header p { margin-top: 5px; font-size: 13px; color: var(--gray); line-height: 1.55; }
+    .modal-close {
+      position: absolute; top: 18px; right: 18px;
+      width: 30px; height: 30px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.05);
+      color: var(--gray); font-size: 15px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s ease;
+    }
+    .modal-close:hover { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+
+    .modal-body { padding: 22px 26px 26px; display: flex; flex-direction: column; gap: 16px; max-height: 60vh; overflow-y: auto; }
+    .modal-body::-webkit-scrollbar { width: 6px; }
+    .modal-body::-webkit-scrollbar-thumb { background: rgba(96,165,250,0.3); border-radius: 3px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label {
+      font-size: 10px; font-weight: 600; letter-spacing: 1.2px;
+      text-transform: uppercase; color: var(--blue-core);
+    }
+    .form-group input, .form-group textarea {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(96,165,250,0.2); border-radius: 10px;
+      padding: 11px 14px; color: var(--white);
+      font-family: 'Space Grotesk', sans-serif; font-size: 14px;
+      outline: none; resize: none;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .form-group input::placeholder, .form-group textarea::placeholder { color: rgba(148,163,184,0.45); }
+    .form-group input:focus, .form-group textarea:focus {
+      border-color: rgba(96,165,250,0.6);
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+    }
+    .char-count { text-align: right; font-size: 11px; color: var(--gray); }
+    .char-count.warn { color: var(--gold); }
+    .char-count.over { color: var(--danger); }
+
+    #submitStarBtn {
+      width: 100%; padding: 14px;
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: var(--white); border: none; border-radius: 12px;
+      font-family: 'Orbitron', monospace; font-size: 12px; font-weight: 700;
+      letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer;
+      box-shadow: 0 0 20px rgba(59,130,246,0.4);
+      transition: all 0.3s ease; margin-top: 2px;
+    }
+    #submitStarBtn:hover {
+      background: linear-gradient(135deg, #2563eb, #60a5fa);
+      box-shadow: 0 0 30px rgba(96,165,250,0.6), 0 4px 20px rgba(0,0,0,0.3);
+      transform: translateY(-2px);
+    }
+    #submitStarBtn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    /* ── Proximity HUD ── */
+    #proximityHUD {
+      position: fixed; bottom: 110px; left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      z-index: 200;
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(0,18,51,0.72);
+      border: 1px solid rgba(96,165,250,0.35);
+      border-radius: 50px; padding: 9px 18px;
+      backdrop-filter: blur(10px);
+      font-size: 13px; color: var(--gray);
+      opacity: 0; pointer-events: none;
+      transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+      white-space: nowrap;
+    }
+    #proximityHUD.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .hud-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--blue-core); box-shadow: 0 0 7px var(--blue-core);
+      animation: hudPulse 1.2s ease-in-out infinite; flex-shrink: 0;
+    }
+    @keyframes hudPulse {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.4; transform: scale(0.65); }
+    }
+
+    /* ── Star Info Card ── */
+    #starInfoCard {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(0.92);
+      z-index: 400;
+      width: 100%; max-width: 390px; margin: 16px;
+      background: linear-gradient(160deg, rgba(0,18,51,0.97), rgba(0,8,20,0.99));
+      border: 1px solid rgba(96,165,250,0.35); border-radius: 20px; overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(96,165,250,0.08), 0 8px 60px rgba(0,0,0,0.85), 0 0 80px rgba(59,130,246,0.18);
+      opacity: 0; pointer-events: none;
+      transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    #starInfoCard.visible { opacity: 1; pointer-events: all; transform: translate(-50%, -50%) scale(1); }
+
+    .star-card-header {
+      padding: 18px 20px 14px;
+      background: linear-gradient(135deg, rgba(29,78,216,0.38), rgba(59,130,246,0.12));
+      border-bottom: 1px solid rgba(96,165,250,0.12);
+      position: relative; display: flex; align-items: center; gap: 12px;
+    }
+    .star-card-orb {
+      flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #93c5fd, #1d4ed8 55%, #070c1f);
+      box-shadow: 0 0 14px 4px rgba(96,165,250,0.85), 0 0 32px 8px rgba(59,130,246,0.4);
+    }
+    .star-card-title { flex: 1; }
+    .star-card-label { font-size: 10px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--blue-core); margin-bottom: 2px; }
+    .star-card-name { font-family: 'Orbitron', monospace; font-size: 17px; font-weight: 700; color: var(--white); }
+    .star-card-close {
+      position: absolute; top: 12px; right: 12px;
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+      color: var(--gray); font-size: 13px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; transition: all 0.2s ease;
+    }
+    .star-card-close:hover { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+
+    .star-msg-label { font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gray); margin-bottom: 4px; margin-top: 12px; }
+    .star-msg-label:first-child { margin-top: 0; }
+    .star-msg {
+      font-size: 13px; line-height: 1.6; color: #cbd5e1;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(96,165,250,0.1); border-radius: 8px; padding: 10px 12px;
+    }
+    .star-card-body { padding: 18px 20px 22px; max-height: 60vh; overflow-y: auto; }
+    .star-card-body::-webkit-scrollbar { width: 6px; }
+    .star-card-body::-webkit-scrollbar-thumb { background: rgba(96,165,250,0.3); border-radius: 3px; }
+    .star-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 14px; font-size: 11px; color: rgba(148,163,184,0.65);
+    }
+    .star-meta .live-dot {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .star-meta .live-dot::before {
+      content: ''; display: inline-block; width: 5px; height: 5px;
+      border-radius: 50%; background: var(--success); box-shadow: 0 0 5px var(--success);
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; top: 72px; right: 22px; z-index: 600;
+      display: flex; align-items: center; gap: 9px;
+      padding: 11px 16px; border-radius: 11px; font-size: 13px; font-weight: 500;
+      backdrop-filter: blur(12px); border: 1px solid;
+      opacity: 0; transform: translateX(20px);
+      transition: all 0.35s cubic-bezier(0.34,1.56,0.64,1); pointer-events: none;
+    }
+    #toast.show { opacity: 1; transform: translateX(0); }
+    #toast.success { background: rgba(34,197,94,0.14); border-color: rgba(34,197,94,0.4); color: #86efac; }
+    #toast.error   { background: rgba(239,68,68,0.14);  border-color: rgba(239,68,68,0.4);  color: #fca5a5; }
+
+    @media (max-width: 600px) {
+      #addStarBtn { bottom: 20px; padding: 11px 20px; font-size: 11px; }
+      #navHint    { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div id="topBar">
+    <div class="logo">
+      <div class="logo-orb"></div>
+      <span class="logo-text">COBBIE UNIVERSE</span>
+    </div>
+    <div class="right-group">
+      <div class="top-pill"><span id="starCountNum">0</span> stars placed</div>
+      <button id="homeBtn" title="Return to Solar System (H)" style="
+        background: rgba(0,18,51,0.8);
+        border: 1px solid rgba(96,165,250,0.35);
+        border-radius: 20px;
+        padding: 5px 14px;
+        color: #93c5fd;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+        transition: all 0.25s ease;
+        display: flex; align-items: center; gap: 6px;
+      ">⊙ Solar System</button>
+    </div>
+  </div>
+
+  <!-- Add Star Button -->
+  <button id="addStarBtn">
+    <span class="ico">✦</span>
+    Add My Star
+  </button>
+
+  <div id="navHint">
+    <span><strong>Scroll</strong> — zoom</span>
+    <span><strong>Drag</strong> — rotate</span>
+    <span><strong>Right-drag</strong> — pan</span>
+    <span><strong>H</strong> — return to solar system</span>
+    <span><strong>N</strong> — add a star</span>
+    <span><strong>J</strong> — jump to stars</span>
+  </div>
+
+  <!-- Modal -->
+  <div id="modalOverlay">
+    <div id="addStarModal" role="dialog" aria-modal="true" aria-labelledby="modalHeading">
+      <div class="modal-header">
+        <div class="modal-star-preview"></div>
+        <h2 id="modalHeading">Place Your Star</h2>
+        <p>Leave your mark in the Cobbie Universe — your blue star will shine alongside the planets forever.</p>
+        <button class="modal-close" id="modalCloseBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="starCreatorName">Your Name</label>
+          <input type="text" id="starCreatorName" placeholder="e.g. Amara Diallo" maxlength="40" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="starSkill">What's one skill you want to build in the next year?</label>
+          <textarea id="starSkill" rows="2" placeholder="e.g., Python, public speaking, teamwork, etc."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="starFear">What are you afraid of right now (tech or life)?</label>
+          <textarea id="starFear" rows="2" placeholder="(Be honest — this is just for future you.)"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="starGoal">What do you hope to have built by graduation?</label>
+          <textarea id="starGoal" rows="2" placeholder="(A project? A habit? A reputation? A friend group?)"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="starMessage">What would you say to future you?</label>
+          <textarea id="starMessage" rows="2" placeholder="(Encouragement? A warning? A reminder?)"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="starConfession">Silly confession</label>
+          <textarea id="starConfession" rows="2" placeholder="..."></textarea>
+        </div>
+        <button id="submitStarBtn" disabled>✦ &nbsp;Launch My Star</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Proximity HUD -->
+  <div id="proximityHUD">
+    <span class="hud-dot"></span>
+    <span id="proximityText">Click the star to read the message</span>
+  </div>
+
+  <!-- Star Info Card -->
+  <div id="starInfoCard" role="dialog" aria-modal="true" aria-label="Star details">
+    <div class="star-card-header">
+      <div class="star-card-orb"></div>
+      <div class="star-card-title">
+        <div class="star-card-label">Star Creator</div>
+        <div class="star-card-name" id="cardCreatorName">—</div>
+      </div>
+      <button class="star-card-close" id="starCardClose" aria-label="Close">✕</button>
+    </div>
+    <div class="star-card-body">
+      <div class="star-msg-label">Skill to build</div>
+      <div class="star-msg" id="cardSkill">—</div>
+      <div class="star-msg-label">Current fear</div>
+      <div class="star-msg" id="cardFear">—</div>
+      <div class="star-msg-label">Goal by graduation</div>
+      <div class="star-msg" id="cardGoal">—</div>
+      <div class="star-msg-label">Note to future self</div>
+      <div class="star-msg" id="cardMessage">—</div>
+      <div class="star-msg-label">Silly confession</div>
+      <div class="star-msg" id="cardConfession">—</div>
+      <div class="star-meta">
+        <div class="live-dot" id="cardAddedBy">Added to the cosmos</div>
+        <div id="cardDate"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
